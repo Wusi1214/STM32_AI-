@@ -118,6 +118,30 @@ def validate_hardware(
     source = hardware_map.get("source", {})
     result.ioc_parse_status = source.get("parse_status")
 
+    compatibility = source.get("compatibility")
+    if compatibility == "UNSUPPORTED":
+        _add(
+            result,
+            "HW016",
+            Severity.ERROR,
+            Status.PARTIAL,
+            f"IOC 版本不受支持：{source.get('cubemx_version') or 'unknown'}",
+            file_path,
+            locations,
+            "project.mcu.part_number",
+        )
+    elif compatibility == "UNKNOWN":
+        _add(
+            result,
+            "HW016",
+            Severity.WARNING,
+            Status.PARTIAL,
+            "IOC 未声明可识别的 CubeMX 版本",
+            file_path,
+            locations,
+            "project.mcu.part_number",
+        )
+
     device = provider.get_device(part_number) if provider and part_number else None
     if device is None:
         _add(

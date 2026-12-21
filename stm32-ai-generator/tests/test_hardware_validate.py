@@ -216,6 +216,16 @@ def test_missing_capability_entry_uses_hw015(tmp_path: Path) -> None:
     assert result.checks["capability_db"] is Status.NOT_RUN
 
 
+def test_unsupported_ioc_version_uses_hw016(tmp_path: Path) -> None:
+    ioc = IOC_TEXT.replace("MxCube.Version=6.10.0", "MxCube.Version=4.27.0")
+
+    result = _run(tmp_path, _project(), ioc_text=ioc)
+
+    assert "HW016" in _rules(result)
+    hw016 = [item for item in result.diagnostics if item.rule_id == "HW016"][0]
+    assert hw016.severity is Severity.ERROR
+
+
 def test_verified_capability_enables_hw008(tmp_path: Path) -> None:
     device = DeviceCapability(
         name="STM32G431CBTx",
