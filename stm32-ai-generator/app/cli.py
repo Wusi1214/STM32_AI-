@@ -6,7 +6,14 @@ import argparse
 import sys
 from typing import Sequence
 
-from app.application import run_analyze, run_ioc_map, run_ioc_parse, run_validate
+from app.application import (
+    run_analyze,
+    run_hardware_report,
+    run_hardware_validate,
+    run_ioc_map,
+    run_ioc_parse,
+    run_validate,
+)
 from core import GENERATOR_VERSION
 
 
@@ -89,6 +96,51 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="将资源映射写入指定文件",
     )
+
+    hardware = subparsers.add_parser("hardware", help="project.yaml 与 .ioc 交叉验证")
+    hardware_subparsers = hardware.add_subparsers(
+        dest="hardware_command",
+        required=True,
+    )
+
+    hardware_validate = hardware_subparsers.add_parser(
+        "validate",
+        help="执行硬件资源交叉验证",
+    )
+    hardware_validate.add_argument("project", help="project.yaml 路径")
+    hardware_validate.add_argument("--ioc", default=None, help=".ioc 文件路径")
+    hardware_validate.add_argument("--schema", default=None, help="覆盖 Schema 路径")
+    hardware_validate.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="输出格式",
+    )
+    hardware_validate.add_argument(
+        "--strict",
+        action="store_true",
+        help="能力库缺失时以退出码 3 结束",
+    )
+
+    hardware_report = hardware_subparsers.add_parser(
+        "report",
+        help="生成硬件验证报告（markdown / json）",
+    )
+    hardware_report.add_argument("project", help="project.yaml 路径")
+    hardware_report.add_argument("--ioc", default=None, help=".ioc 文件路径")
+    hardware_report.add_argument("--schema", default=None, help="覆盖 Schema 路径")
+    hardware_report.add_argument(
+        "--format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="报告格式",
+    )
+    hardware_report.add_argument("--output", default=None, help="报告输出路径")
+    hardware_report.add_argument(
+        "--strict",
+        action="store_true",
+        help="能力库缺失时以退出码 3 结束",
+    )
     return parser
 
 
@@ -109,6 +161,23 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.ioc_command == "map":
                 return run_ioc_map(args.file, args.format, args.output)
             return run_ioc_parse(args.file, args.format, args.output)
+        if args.command == "hardware":
+            if args.hardware_command == "report":
+                return run_hardware_report(
+                    args.project,
+                    args.ioc,
+                    args.schema,
+                    args.format,
+                    args.output,
+                    args.strict,
+                )
+            return run_hardware_validate(
+                args.project,
+                args.ioc,
+                args.schema,
+                args.format,
+                args.strict,
+            )
     except Exception as exc:  # 工具自身异常必须与规格错误区分
         print(f"内部错误：{type(exc).__name__}: {exc}", file=sys.stderr)
         return 4

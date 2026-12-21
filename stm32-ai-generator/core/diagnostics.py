@@ -117,7 +117,7 @@ class ValidationReport:
     def overall_status(self) -> OverallStatus:
         if self.blockers():
             return OverallStatus.BLOCKED
-        if self.diagnostics:
+        if any(item.severity is not Severity.INFO for item in self.diagnostics):
             return OverallStatus.PASS_WITH_WARNINGS
         return OverallStatus.PASS
 
