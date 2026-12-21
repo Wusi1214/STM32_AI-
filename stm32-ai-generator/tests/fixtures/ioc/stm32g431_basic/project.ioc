@@ -1,0 +1,22 @@
+#MicroXplorer Configuration settings - do not modify
+MxCube.Version=6.10.0
+ProjectManager.DeviceId=STM32G431CBTx
+ProjectManager.TargetToolchain=STM32CubeIDE
+Mcu.Name=STM32G431CBTx
+Mcu.Package=LQFP48
+PA9.Signal=USART1_TX
+PA10.Signal=USART1_RX
+PB5.GPIO_Label=LED_STATUS
+PB5.Signal=GPIO_Output
+USART1.Mode=Asynchronous
+RCC.SYSCLKFreq_VALUE=170000000
+RCC.HCLKFreq_Value=170000000
+RCC.PCLK1Freq_Value=170000000
+RCC.PCLK2Freq_Value=170000000
+NVIC.USART1_IRQn=true
+NVIC.USART1_IRQn.Priority=1
+NVIC.USART1_IRQn.SubPriority=0
+Dma.USART1_RX.0.Instance=DMA1_Channel3
+Dma.USART1_RX.0.Direction=DMA_PERIPH_TO_MEMORY
+Dma.USART1_RX.0.Mode=DMA_CIRCULAR
+UnknownVendor.Key=value

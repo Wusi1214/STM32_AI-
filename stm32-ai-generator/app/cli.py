@@ -6,7 +6,7 @@ import argparse
 import sys
 from typing import Sequence
 
-from app.application import run_analyze, run_validate
+from app.application import run_analyze, run_ioc_parse, run_validate
 from core import GENERATOR_VERSION
 
 
@@ -53,6 +53,25 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="导出 dependency_graph.json 的目标路径",
     )
+
+    ioc = subparsers.add_parser("ioc", help="CubeMX .ioc 解析")
+    ioc_subparsers = ioc.add_subparsers(dest="ioc_command", required=True)
+    ioc_parse = ioc_subparsers.add_parser(
+        "parse",
+        help="解析 .ioc 并输出 Hardware Resource Map",
+    )
+    ioc_parse.add_argument("file", help=".ioc 文件路径")
+    ioc_parse.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="输出格式",
+    )
+    ioc_parse.add_argument(
+        "--output",
+        default=None,
+        help="将 Hardware Resource Map 写入指定 JSON 文件",
+    )
     return parser
 
 
@@ -69,6 +88,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.format,
                 args.graph,
             )
+        if args.command == "ioc":
+            return run_ioc_parse(args.file, args.format, args.output)
     except Exception as exc:  # 工具自身异常必须与规格错误区分
         print(f"内部错误：{type(exc).__name__}: {exc}", file=sys.stderr)
         return 4

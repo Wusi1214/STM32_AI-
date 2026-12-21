@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0",
+  "source": {
+    "ioc_file": "project.ioc",
+    "ioc_sha256": "<sha256>",
+    "cubemx_version": "6.10.0",
+    "compatibility": "PARTIAL",
+    "parser_version": "0.7.0",
+    "rule_set_version": "1.0",
+    "parse_status": "PARTIAL"
+  },
+  "mcu": {
+    "name": "STM32G431CBTx",
+    "family": "STM32G4",
+    "package": "LQFP48",
+    "status": "CONFIRMED"
+  },
+  "pins": [
+    {
+      "name": "PA10",
+      "mode": "AlternateFunction",
+      "signal": "USART1_RX",
+      "peripheral": "USART1",
+      "alternate_function": null,
+      "pull": null,
+      "speed": null,
+      "source_key": "PA10.Signal",
+      "status": "CONFIRMED"
+    },
+    {
+      "name": "PA9",
+      "mode": "AlternateFunction",
+      "signal": "USART1_TX",
+      "peripheral": "USART1",
+      "alternate_function": null,
+      "pull": null,
+      "speed": null,
+      "source_key": "PA9.Signal",
+      "status": "CONFIRMED"
+    },
+    {
+      "name": "PB5",
+      "mode": "output",
+      "signal": "GPIO_Output",
+      "peripheral": null,
+      "alternate_function": null,
+      "pull": null,
+      "speed": null,
+      "source_key": "PB5.Signal",
+      "status": "CONFIRMED"
+    }
+  ],
+  "peripherals": [
+    {
+      "name": "USART1",
+      "type": "UART",
+      "enabled": true,
+      "mode": "Asynchronous",
+      "signals": ["USART1_RX", "USART1_TX"],
+      "pins": ["PA10", "PA9"],
+      "clock_domain": null,
+      "status": "CONFIRMED"
+    }
+  ],
+  "clocks": {
+    "status": "CONFIRMED",
+    "system_clock_hz": 170000000,
+    "hclk_hz": 170000000,
+    "pclk1_hz": 170000000,
+    "pclk2_hz": 170000000,
+    "oscillator": { "source": null, "frequency_hz": null },
+    "pll": {
+      "enabled": null,
+      "source": null,
+      "m": null,
+      "n": null,
+      "p": null,
+      "q": null,
+      "r": null
+    }
+  },
+  "dma": [
+    {
+      "name": "DMA1_Channel3",
+      "request": "USART1_RX",
+      "peripheral": "USART1",
+      "direction": "PERIPHERAL_TO_MEMORY",
+      "mode": "CIRCULAR",
+      "priority": null,
+      "status": "PARTIAL"
+    }
+  ],
+  "interrupts": [
+    {
+      "name": "USART1_IRQn",
+      "peripheral": "USART1",
+      "enabled": true,
+      "preemption_priority": 1,
+      "subpriority": 0,
+      "handler_name": null,
+      "status": "PARTIAL"
+    }
+  ],
+  "constraints": [],
+  "diagnostics": [
+    {
+      "rule_id": "HW014",
+      "severity": "WARNING",
+      "status": "PARTIAL",
+      "message": "存在 1 个未识别字段",
+      "key": null,
+      "line": null
+    }
+  ],
+  "unrecognized_keys": ["UnknownVendor.Key"]
+}

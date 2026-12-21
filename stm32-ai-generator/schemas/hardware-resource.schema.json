@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stm32-ai.local/schemas/hardware-resource-1.0.json",
+  "title": "STM32 AI Hardware Resource Map 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source", "mcu"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "source": { "$ref": "#/$defs/source" },
+    "mcu": { "$ref": "#/$defs/mcu" },
+    "pins": { "type": "array", "items": { "$ref": "#/$defs/pin" } },
+    "peripherals": { "type": "array", "items": { "$ref": "#/$defs/peripheral" } },
+    "clocks": { "$ref": "#/$defs/clocks" },
+    "dma": { "type": "array", "items": { "$ref": "#/$defs/dmaChannel" } },
+    "interrupts": { "type": "array", "items": { "$ref": "#/$defs/interrupt" } },
+    "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } },
+    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+    "unrecognized_keys": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "parseStatus": {
+      "enum": ["CONFIRMED", "PARTIAL", "UNKNOWN", "INVALID", "UNSUPPORTED"]
+    },
+    "compatibility": {
+      "enum": ["SUPPORTED", "PARTIAL", "UNKNOWN", "UNSUPPORTED"]
+    },
+    "severity": { "enum": ["ERROR", "WARNING", "INFO"] },
+    "checkStatus": { "enum": ["PASS", "FAIL", "PARTIAL", "NOT_RUN"] },
+
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ioc_file",
+        "ioc_sha256",
+        "cubemx_version",
+        "compatibility",
+        "parser_version",
+        "rule_set_version",
+        "parse_status"
+      ],
+      "properties": {
+        "ioc_file": { "type": "string", "minLength": 1 },
+        "ioc_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "cubemx_version": { "type": ["string", "null"] },
+        "compatibility": { "$ref": "#/$defs/compatibility" },
+        "parser_version": { "type": "string", "minLength": 1 },
+        "rule_set_version": { "type": "string", "minLength": 1 },
+        "parse_status": { "$ref": "#/$defs/parseStatus" }
+      }
+    },
+
+    "mcu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "status"],
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "family": { "type": ["string", "null"] },
+        "package": { "type": ["string", "null"] },
+        "status": { "$ref": "#/$defs/parseStatus" }
+      }
+    },
+
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "status"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^P[A-Z][0-9]{1,2}$" },
+        "mode": { "type": ["string", "null"] },
+        "signal": { "type": ["string", "null"] },
+        "peripheral": { "type": ["string", "null"] },
+        "alternate_function": { "type": ["string", "null"] },
+        "pull": { "type": ["string", "null"] },
+        "speed": { "type": ["string", "null"] },
+        "source_key": { "type": ["string", "null"] },
+        "status": { "$ref": "#/$defs/parseStatus" }
+      }
+    },
+
+    "peripheral": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "enabled", "status"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": ["string", "null"] },
+        "enabled": { "type": "boolean" },
+        "mode": { "type": ["string", "null"] },
+        "signals": { "type": "array", "items": { "type": "string" } },
+        "pins": { "type": "array", "items": { "type": "string" } },
+        "clock_domain": { "type": ["string", "null"] },
+        "status": { "$ref": "#/$defs/parseStatus" }
+      }
+    },
+
+    "clocks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "$ref": "#/$defs/parseStatus" },
+        "system_clock_hz": { "type": ["integer", "null"], "minimum": 0 },
+        "hclk_hz": { "type": ["integer", "null"], "minimum": 0 },
+        "pclk1_hz": { "type": ["integer", "null"], "minimum": 0 },
+        "pclk2_hz": { "type": ["integer", "null"], "minimum": 0 },
+        "oscillator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "frequency_hz"],
+          "properties": {
+            "source": { "type": ["string", "null"] },
+            "frequency_hz": { "type": ["integer", "null"], "minimum": 0 }
+          }
+        },
+        "pll": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "source", "m", "n", "p", "q", "r"],
+          "properties": {
+            "enabled": { "type": ["boolean", "null"] },
+            "source": { "type": ["string", "null"] },
+            "m": { "type": ["integer", "null"] },
+            "n": { "type": ["integer", "null"] },
+            "p": { "type": ["integer", "null"] },
+            "q": { "type": ["integer", "null"] },
+            "r": { "type": ["integer", "null"] }
+          }
+        }
+      }
+    },
+
+    "dmaChannel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "status"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "request": { "type": ["string", "null"] },
+        "peripheral": { "type": ["string", "null"] },
+        "direction": { "type": ["string", "null"] },
+        "mode": { "type": ["string", "null"] },
+        "priority": { "type": ["string", "null"] },
+        "status": { "$ref": "#/$defs/parseStatus" }
+      }
+    },
+
+    "interrupt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "status"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "peripheral": { "type": ["string", "null"] },
+        "enabled": { "type": ["boolean", "null"] },
+        "preemption_priority": { "type": ["integer", "null"] },
+        "subpriority": { "type": ["integer", "null"] },
+        "handler_name": { "type": ["string", "null"] },
+        "status": { "$ref": "#/$defs/parseStatus" }
+      }
+    },
+
+    "constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "details": { "type": "object" }
+      }
+    },
+
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "severity", "status", "message"],
+      "properties": {
+        "rule_id": { "type": "string", "pattern": "^(HW|IOC)[0-9]{3}$" },
+        "severity": { "$ref": "#/$defs/severity" },
+        "status": { "$ref": "#/$defs/checkStatus" },
+        "message": { "type": "string", "minLength": 1 },
+        "key": { "type": ["string", "null"] },
+        "line": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    }
+  }
+}
