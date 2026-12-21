@@ -68,6 +68,10 @@ types:
       - {name: dlc, type: uint8_t}
       - {name: data, type: "uint8_t[8]"}
 
+  - name: bsp_gpio_pin_t
+    kind: enum
+    values: [LED_STATUS, FLASH_CS]
+
 modules:
   - name: bsp_uart
     layer: BSP

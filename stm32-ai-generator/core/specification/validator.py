@@ -19,6 +19,7 @@ class SpecValidationResult:
     data: Any = None
     checks: dict[str, Status] = field(default_factory=dict)
     diagnostics: list[Diagnostic] = field(default_factory=list)
+    locations: dict[str, tuple[int, int]] = field(default_factory=dict)
 
     @property
     def yaml_ok(self) -> bool:
@@ -56,6 +57,7 @@ def validate_project_source(
 
     result.checks["yaml_parse"] = Status.PASS
     result.data = parsed.data
+    result.locations = parsed.locations
 
     schema = load_schema(str(schema_path or DEFAULT_PROJECT_SCHEMA))
     diagnostics = validate_with_schema(parsed.data, schema, file_path, parsed.locations)

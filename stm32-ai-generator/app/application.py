@@ -1,4 +1,4 @@
-"""validate 命令的应用层实现。"""
+"""validate / analyze 命令的应用层实现。"""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
+from core.analyzer.analyzer import AnalysisResult, analyze_project
 from core.diagnostics import Severity, Status, ValidationReport
 from core.project.loader import ProjectLoadError, load_project
 from core.specification.schema_validator import SchemaLoadError
@@ -20,6 +21,45 @@ def run_validate(
     stdout: TextIO | None = None,
     stderr: TextIO | None = None,
 ) -> int:
+    return _execute(
+        project_path,
+        schema_path,
+        output_format,
+        graph_path=None,
+        with_analysis=False,
+        stdout=stdout,
+        stderr=stderr,
+    )
+
+
+def run_analyze(
+    project_path: str,
+    schema_path: str | None = None,
+    output_format: str = "text",
+    graph_path: str | None = None,
+    stdout: TextIO | None = None,
+    stderr: TextIO | None = None,
+) -> int:
+    return _execute(
+        project_path,
+        schema_path,
+        output_format,
+        graph_path=graph_path,
+        with_analysis=True,
+        stdout=stdout,
+        stderr=stderr,
+    )
+
+
+def _execute(
+    project_path: str,
+    schema_path: str | None,
+    output_format: str,
+    graph_path: str | None,
+    with_analysis: bool,
+    stdout: TextIO | None,
+    stderr: TextIO | None,
+) -> int:
     out = stdout or sys.stdout
     err = stderr or sys.stderr
     path = Path(project_path)
@@ -31,7 +71,7 @@ def run_validate(
         return 1
 
     try:
-        result = validate_project_source(
+        spec = validate_project_source(
             source,
             Path(schema_path) if schema_path else None,
         )
@@ -39,22 +79,63 @@ def run_validate(
         print(f"内部错误：{exc}", file=err)
         return 4
 
+    checks = dict(spec.checks)
+    diagnostics = list(spec.diagnostics)
+    analysis: AnalysisResult | None = None
+    graph = None
+
+    if spec.checks.get("schema") is Status.PASS and isinstance(spec.data, dict):
+        analysis = analyze_project(spec.data, str(path), spec.locations)
+        if with_analysis:
+            diagnostics.extend(analysis.diagnostics)
+            checks.update(analysis.checks)
+            graph = analysis.graph
+        else:
+            semantic = [
+                item
+                for item in analysis.diagnostics
+                if item.rule_id.startswith("CFG")
+            ]
+            diagnostics.extend(semantic)
+            checks["semantic"] = Status.FAIL if semantic else Status.PASS
+    else:
+        checks["semantic"] = Status.NOT_RUN
+        if with_analysis:
+            checks["architecture"] = Status.NOT_RUN
+            checks["runtime"] = Status.NOT_RUN
+
     report = ValidationReport(
-        project=_project_name(result.data),
-        spec_version=_spec_version(result.data),
+        project=_project_name(spec.data),
+        spec_version=_spec_version(spec.data),
         input_file=str(path),
         input_sha256=source.sha256,
-        checks=result.checks,
-        diagnostics=result.diagnostics,
+        checks=checks,
+        diagnostics=diagnostics,
     )
 
     if output_format == "json":
-        json.dump(report.to_dict(), out, ensure_ascii=False, indent=2)
+        payload = report.to_dict()
+        if graph is not None:
+            payload["dependency_graph"] = graph.to_dict()
+        json.dump(payload, out, ensure_ascii=False, indent=2)
         out.write("\n")
     else:
         render_text(report, out)
 
-    if result.checks.get("yaml_parse") is Status.FAIL:
+    if graph_path:
+        if graph is None:
+            print("警告：分析未执行，跳过依赖图导出。", file=err)
+        else:
+            target = Path(graph_path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(
+                json.dumps(graph.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            if output_format != "json":
+                print(f"依赖图已写入：{target}", file=out)
+
+    if spec.checks.get("yaml_parse") is Status.FAIL:
         return 1
     if report.blockers():
         return 2

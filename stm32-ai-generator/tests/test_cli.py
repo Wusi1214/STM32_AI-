@@ -51,6 +51,8 @@ def test_json_report_contains_overall_status(capsys) -> None:
     report = json.loads(captured.out)
 
     assert report["overall_status"] == "PASS"
-    assert report["checks"] == {"yaml_parse": "PASS", "schema": "PASS"}
+    assert report["checks"]["yaml_parse"] == "PASS"
+    assert report["checks"]["schema"] == "PASS"
+    assert report["checks"]["semantic"] == "PASS"
     assert report["generator_version"] == "0.7.0"
     assert report["input"]["sha256"]
