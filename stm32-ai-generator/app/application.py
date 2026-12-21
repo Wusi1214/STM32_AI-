@@ -7,10 +7,13 @@ import sys
 from pathlib import Path
 from typing import Any, TextIO
 
+import yaml
+
 from core import GENERATOR_VERSION
 from core.analyzer.analyzer import AnalysisResult, analyze_project
 from core.diagnostics import Severity, Status, ValidationReport
 from core.hardware.ioc.loader import IocLoadError, load_ioc
+from core.hardware.ioc.models import RawIOCConfig
 from core.hardware.ioc.normalizer import normalize_ioc
 from core.hardware.ioc.parser import parse_ioc
 from core.project.loader import ProjectLoadError, load_project
@@ -66,13 +69,11 @@ def run_ioc_parse(
     err = stderr or sys.stderr
 
     try:
-        source = load_ioc(Path(ioc_path))
+        raw, resource_map = _load_resource_map(ioc_path)
     except IocLoadError as exc:
         print(f"错误：{exc.message}", file=err)
         return 1
 
-    raw = parse_ioc(source)
-    resource_map = normalize_ioc(raw, GENERATOR_VERSION)
     payload = json.dumps(resource_map, ensure_ascii=False, indent=2) + "\n"
 
     if output_path:
@@ -90,6 +91,51 @@ def run_ioc_parse(
     if raw.issues or raw.duplicates:
         return 1
     return 0
+
+
+def run_ioc_map(
+    ioc_path: str,
+    output_format: str = "yaml",
+    output_path: str | None = None,
+    stdout: TextIO | None = None,
+    stderr: TextIO | None = None,
+) -> int:
+    out = stdout or sys.stdout
+    err = stderr or sys.stderr
+
+    try:
+        raw, resource_map = _load_resource_map(ioc_path)
+    except IocLoadError as exc:
+        print(f"错误：{exc.message}", file=err)
+        return 1
+
+    if output_format == "json":
+        payload = json.dumps(resource_map, ensure_ascii=False, indent=2) + "\n"
+    else:
+        payload = yaml.safe_dump(
+            resource_map,
+            allow_unicode=True,
+            sort_keys=False,
+            default_flow_style=False,
+        )
+
+    if output_path:
+        target = Path(output_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(payload, encoding="utf-8")
+        print(f"资源映射已写入：{output_path}", file=err)
+    else:
+        out.write(payload)
+
+    if raw.issues or raw.duplicates:
+        return 1
+    return 0
+
+
+def _load_resource_map(ioc_path: str) -> tuple[RawIOCConfig, dict[str, Any]]:
+    source = load_ioc(Path(ioc_path))
+    raw = parse_ioc(source)
+    return raw, normalize_ioc(raw, GENERATOR_VERSION)
 
 
 def _execute(
