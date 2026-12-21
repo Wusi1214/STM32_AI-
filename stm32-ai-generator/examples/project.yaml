@@ -1,0 +1,313 @@
+spec_version: "0.7"
+
+project:
+  name: DemoController
+  version: "0.1.0"
+  description: STM32 AI 规范 V0.7 示例项目
+  mcu:
+    family: STM32G4
+    part_number: STM32G431CBT6
+    package: LQFP48
+  toolchain:
+    ide: STM32CubeIDE
+    language: C
+    standard: C11
+  architecture:
+    type: layered
+    layers: [Application, Service, Driver, BSP, HAL]
+
+hardware:
+  peripherals:
+    - name: debug_uart
+      type: uart
+      cubemx_instance: USART1
+      signals:
+        tx: PA9
+        rx: PA10
+      requirements:
+        mode: asynchronous
+        tx_required: true
+        rx_required: true
+        clock:
+          min_hz: 1000000
+
+    - name: can_bus
+      type: can
+      cubemx_instance: FDCAN1
+
+    - name: flash_spi
+      type: spi
+      cubemx_instance: SPI1
+      signals:
+        sck: PA5
+        miso: PA6
+        mosi: PA7
+
+  gpio:
+    - name: led_status
+      cubemx_pin: PB5
+      mode: output
+      initial_level: low
+      active_level: high
+
+    - name: flash_cs
+      cubemx_pin: PB6
+      mode: output
+      initial_level: high
+      active_level: low
+
+types:
+  - name: bsp_status_t
+    kind: enum
+    values: [OK, ERROR, BUSY, TIMEOUT]
+
+  - name: bsp_can_frame_t
+    kind: struct
+    fields:
+      - {name: id, type: uint32_t}
+      - {name: dlc, type: uint8_t}
+      - {name: data, type: "uint8_t[8]"}
+
+modules:
+  - name: bsp_uart
+    layer: BSP
+    type: peripheral
+    enabled: true
+    hardware: [debug_uart]
+    files:
+      header: bsp_uart.h
+      source: bsp_uart.c
+    api:
+      - name: init
+        return: {type: bsp_status_t}
+        parameters: []
+        context: [startup, task]
+      - name: send
+        return: {type: bsp_status_t}
+        parameters:
+          - {name: data, type: "const uint8_t *", direction: input}
+          - {name: length, type: uint16_t, direction: input}
+        context: [task]
+    callback:
+      - name: rx_callback
+        typedef: BSP_UART_RxCallback
+        context: [isr]
+        deferred: true
+        parameters:
+          - {name: data, type: "uint8_t *", direction: output}
+          - {name: length, type: uint16_t, direction: input}
+
+  - name: bsp_can
+    layer: BSP
+    type: peripheral
+    enabled: true
+    hardware: [can_bus]
+    files:
+      header: bsp_can.h
+      source: bsp_can.c
+    api:
+      - name: init
+        return: {type: bsp_status_t}
+        parameters: []
+        context: [startup, task]
+      - name: send
+        return: {type: bsp_status_t}
+        parameters:
+          - {name: frame, type: "const bsp_can_frame_t *", direction: input}
+        context: [task]
+
+  - name: bsp_spi
+    layer: BSP
+    type: peripheral
+    enabled: true
+    hardware: [flash_spi]
+    files:
+      header: bsp_spi.h
+      source: bsp_spi.c
+    api:
+      - name: init
+        return: {type: bsp_status_t}
+        parameters: []
+        context: [startup, task]
+
+  - name: bsp_gpio
+    layer: BSP
+    type: peripheral
+    enabled: true
+    hardware: [led_status, flash_cs]
+    files:
+      header: bsp_gpio.h
+      source: bsp_gpio.c
+    api:
+      - name: write
+        return: {type: bsp_status_t}
+        parameters:
+          - {name: pin, type: bsp_gpio_pin_t, direction: input}
+          - {name: level, type: uint8_t, direction: input}
+        context: [task]
+
+  - name: drv_w25q64
+    layer: Driver
+    type: device
+    enabled: true
+    depends_on: [bsp_spi, bsp_gpio]
+    files:
+      header: drv_w25q64.h
+      source: drv_w25q64.c
+    api:
+      - name: init
+        return: {type: bsp_status_t}
+        parameters: []
+        context: [task]
+
+  - name: communication_service
+    layer: Service
+    type: service
+    enabled: true
+    depends_on: [bsp_can, bsp_uart]
+    files:
+      header: communication_service.h
+      source: communication_service.c
+
+  - name: app_main
+    layer: Application
+    type: application
+    enabled: true
+    depends_on: [communication_service, drv_w25q64]
+    files:
+      header: app_main.h
+      source: app_main.c
+    api:
+      - name: init
+        return: {type: void}
+        parameters: []
+        context: [startup]
+      - name: run
+        return: {type: void}
+        parameters: []
+        context: [task]
+
+scheduler:
+  type: freertos
+  enabled: true
+
+tasks:
+  - name: communication_task
+    entry: Communication_Task
+    scheduler: freertos
+    period_ms: 0
+    priority: normal
+    stack_size: 512
+    autostart: true
+    trigger:
+      type: queue
+      source: can_rx_queue
+
+queues:
+  - name: can_rx_queue
+    item_type: bsp_can_frame_t
+    length: 16
+    mode: fifo
+    source: [bsp_can]
+    destination: [communication_task]
+
+events:
+  - name: communication_event
+    type: bitmask
+    flags:
+      - {name: CAN_RX, value: 1}
+      - {name: UART_RX, value: 2}
+      - {name: ERROR, value: 8}
+
+mutexes:
+  - name: flash_bus_mutex
+    recursive: false
+
+timers:
+  - name: communication_timer
+    type: software
+    mode: periodic
+    period_ms: 100
+    callback: Communication_TimerCallback
+
+interrupts:
+  - name: can_rx_interrupt
+    source: can_bus
+    handler: BSP_CAN_IRQHandler
+    deferred: true
+    preemption_priority: null
+    subpriority: null
+
+dma:
+  - name: uart_rx_dma
+    peripheral: debug_uart
+    direction: peripheral_to_memory
+    mode: circular
+    buffer:
+      type: uint8_t
+      size: 256
+    interrupt: true
+
+runtime_flows:
+  - name: can_rx_flow
+    flow: [FDCAN1_IRQn, bsp_can, can_rx_queue, communication_task, communication_service, app_main]
+
+driver_library:
+  schema_version: "0.7"
+  manifest: DriverLibrary/manifest.yaml
+  lockfile: driver.lock.yaml
+  policy:
+    allow_experimental: false
+    require_datasheet: true
+    require_tests: true
+    on_missing_parameter: error
+    on_version_conflict: error
+
+drivers:
+  - instance: external_flash
+    template: storage/w25q64
+    version: "1.0.0"
+    module: drv_w25q64
+    bus:
+      type: spi
+      logical_resource: flash_spi
+      bsp_api: bsp_spi
+    pins:
+      cs: flash_cs
+    config:
+      capacity_bytes: 8388608
+      page_size: 256
+      sector_size: 4096
+      spi_mode: 0
+    features: [read, page_program, sector_erase, read_id]
+    execution:
+      context: [task]
+      timeout_ms: 1000
+      concurrency: external_mutex
+      mutex: flash_bus_mutex
+
+generation:
+  output:
+    root: "."
+    directories:
+      bsp: BSP
+      driver: Driver
+      service: Service
+      application: Application
+      config: Config
+      common: Common
+  rules:
+    overwrite_cubemx: false
+    overwrite_user_code: false
+    generate_header: true
+    generate_source: true
+    generate_comments: true
+    generate_todo: true
+    check_dependencies: true
+    check_hardware_mapping: true
+    check_runtime_flow: true
+    check_context: true
+  safety:
+    staging_dir: ".stm32gen/staging"
+    dry_run_default: true
+    strict_hardware: true
